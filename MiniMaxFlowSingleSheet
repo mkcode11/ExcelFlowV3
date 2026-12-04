@@ -9,7 +9,7 @@ Sub MiniMaxFlowSingleSheet()
     Dim foundMin As Boolean, foundMax As Boolean
     Dim appTitle As String
     
-    appTitle = "MiniMaxFlow - Built by Mohit"
+    appTitle = "MiniMaxFlowV1 - Built by Mohit"
     
     ' Target ONLY the currently open/active worksheet
     Set ws = ActiveSheet
