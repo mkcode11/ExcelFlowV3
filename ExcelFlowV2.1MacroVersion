@@ -13,7 +13,7 @@ Sub ExcelFlowV2.1MacroVersion()
     ' --- SETTINGS (Adjust if your headers are not in Row 1) ---
     headerRow = 1
     startCol = 1 ' Column A = 1 (Change to 2 if Column A has row labels)
-    appTitle = "ExcelFlowV2 - Build by Mohit"
+    appTitle = "ExcelFlowV2 - Built by Mohit"
     ' ----------------------------------------------------------
     
     Set seenBuckets = CreateObject("Scripting.Dictionary")
