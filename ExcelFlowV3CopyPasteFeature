@@ -1,0 +1,148 @@
+Sub ExcelFlowV3CopyPasteFeature()
+    Dim srcHeaderRow As Long, srcStartCol As Long
+    Dim destHeaderRow As Long, destStartCol As Long
+    Dim lastCol As Long, col As Long
+    Dim cellVal As Variant
+    Dim dt As Date
+    Dim bucketKey As String
+    Dim seenBuckets As Object
+    Dim colsToDelete As Collection
+    Dim i As Long
+    Dim appTitle As String
+    
+    Dim srcWb As Workbook
+    Dim srcWs As Worksheet
+    Dim destWb As Workbook
+    Dim destWs As Worksheet
+    Dim wb As Workbook
+    Dim cleanWbName As String
+    Dim targetPrefix As String
+    
+    Dim srcLastRow As Long, destTableEndRow As Long, clearEndRow As Long
+    Dim r As Long, maxScanRow As Long
+    Dim srcEndCol As Long, destEndCol As Long
+    Dim copyRange As Range
+    Dim destStartCell As Range
+    
+    ' --- SETTINGS ---
+    srcHeaderRow = 1       ' Row 1 in your source sheet (G1 = 0:05:11)
+    srcStartCol = 7        ' Column G (7) in your source sheet (skips Columns A:F)
+    
+    destHeaderRow = 2      ' Row 2 in Formula Sheet (B2 = 0:00:00)
+    destStartCol = 2       ' Column B (2) in Formula Sheet
+    
+    targetPrefix = "formula sheet"
+    appTitle = "ExcelFlowV3 - Build by Mohit"
+    ' ----------------
+    
+    Set srcWb = ActiveWorkbook
+    Set srcWs = ActiveSheet
+    
+    ' 1. Find any open workbook whose name starts with "formula sheet" (ignores changing dates)
+    For Each wb In Application.Workbooks
+        If wb.Name <> srcWb.Name And UCase(wb.Name) <> "PERSONAL.XLSB" Then
+            cleanWbName = LCase(Trim(Replace(wb.Name, "_", " ")))
+            If Left(cleanWbName, Len(targetPrefix)) = LCase(targetPrefix) Then
+                Set destWb = wb
+                Exit For
+            End If
+        End If
+    Next wb
+    
+    If destWb Is Nothing Then
+        MsgBox "Error" & vbCrLf & vbCrLf & "Could not find an open file starting with 'formula sheet'." & vbCrLf & "Please open your Formula Sheet file first and try again.", vbExclamation, appTitle
+        Exit Sub
+    End If
+    
+    Set destWs = destWb.ActiveSheet
+    
+    ' 2. Scan ONLY the time columns (from Column G rightward) for duplicate 15-min intervals
+    Set seenBuckets = CreateObject("Scripting.Dictionary")
+    Set colsToDelete = New Collection
+    
+    lastCol = srcWs.Cells(srcHeaderRow, srcWs.Columns.Count).End(xlToLeft).Column
+    
+    For col = srcStartCol To lastCol
+        cellVal = srcWs.Cells(srcHeaderRow, col).Value
+        
+        If Not IsEmpty(cellVal) Then
+            If IsDate(cellVal) Then
+                dt = CDate(cellVal)
+            ElseIf IsNumeric(cellVal) And cellVal >= 0 Then
+                dt = CDate(cellVal)
+            Else
+                GoTo NextCol
+            End If
+            
+            bucketKey = Int(CDbl(dt)) & "_" & Hour(dt) & "_" & (Minute(dt) \ 15)
+            
+            If seenBuckets.Exists(bucketKey) Then
+                colsToDelete.Add col
+            Else
+                seenBuckets.Add bucketKey, col
+            End If
+        End If
+NextCol:
+    Next col
+    
+    ' 3. Delete extra 15-minute time columns if any exist
+    If colsToDelete.Count > 0 Then
+        If MsgBox("Confirm Deletion" & vbCrLf & vbCrLf & "Found " & colsToDelete.Count & " extra column(s) in 15-minute intervals. Delete them?", _
+                  vbQuestion + vbYesNo, appTitle) <> vbYes Then
+            Exit Sub
+        End If
+        
+        Application.ScreenUpdating = False
+        For i = colsToDelete.Count To 1 Step -1
+            srcWs.Columns(colsToDelete(i)).Delete Shift:=xlToLeft
+        Next i
+        Application.ScreenUpdating = True
+    End If
+    
+    ' 4. Find the exact end of the FIRST table in the source file (stops at the first completely blank row)
+    srcEndCol = srcStartCol + 95     ' 96 time columns starting at G (Column 7 -> Column 102 / CX)
+    destEndCol = destStartCol + 95   ' 96 time columns starting at B (Column 2 -> Column 97 / CS)
+    
+    srcLastRow = srcHeaderRow
+    maxScanRow = srcWs.Cells(srcWs.Rows.Count, srcStartCol).End(xlUp).Row + 50
+    For r = srcHeaderRow + 1 To maxScanRow
+        If Application.WorksheetFunction.CountA(srcWs.Range(srcWs.Cells(r, 1), srcWs.Cells(r, srcEndCol))) = 0 Then
+            Exit For ' Reached the blank separator row below the first table
+        End If
+        srcLastRow = r
+    Next r
+    
+    ' 5. Find the exact end of the FIRST table in the Formula Sheet (stops at the blank separator row, e.g. Row 24)
+    destTableEndRow = destHeaderRow
+    maxScanRow = destWs.Cells(destWs.Rows.Count, 1).End(xlUp).Row + 50
+    For r = destHeaderRow + 1 To maxScanRow
+        If Application.WorksheetFunction.CountA(destWs.Range(destWs.Cells(r, 1), destWs.Cells(r, destEndCol))) = 0 Then
+            Exit For ' Reached the blank row (like Row 24) separating the upper and lower tables
+        End If
+        destTableEndRow = r
+    Next r
+    
+    ' Safety check: never allow clearing into the lower table if source has fewer rows
+    clearEndRow = destTableEndRow
+    
+    Set copyRange = srcWs.Range(srcWs.Cells(srcHeaderRow, srcStartCol), srcWs.Cells(srcLastRow, srcEndCol))
+    Set destStartCell = destWs.Range("B2")
+    
+    ' 6. Clear ONLY the upper table's time cells (B2:CS23 in your screenshot) and leave Row 25+ untouched
+    destWs.Range(destWs.Cells(destHeaderRow, destStartCol), destWs.Cells(clearEndRow, destEndCol)).ClearContents
+    
+    copyRange.Copy
+    destWb.Activate
+    destWs.Activate
+    destStartCell.Select
+    
+    ' Runs the exact Alt + H, V, V (Paste Values) command with safe fallback for Excel 2007
+    On Error Resume Next
+    Application.CommandBars.ExecuteMso "PasteValues"
+    If Err.Number <> 0 Then destStartCell.PasteSpecial Paste:=xlPasteValues
+    On Error GoTo 0
+    
+    Application.CutCopyMode = False
+    
+    MsgBox "Done" & vbCrLf & vbCrLf & "Deleted " & colsToDelete.Count & " extra column(s) and updated upper table (" & (srcLastRow - srcHeaderRow + 1) & " rows x 96 columns) in:" & vbCrLf & destWb.Name & " (" & destWs.Name & ")", vbInformation, appTitle
+End Sub
