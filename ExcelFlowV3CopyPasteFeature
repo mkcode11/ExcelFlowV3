@@ -32,7 +32,7 @@ Sub ExcelFlowV3CopyPasteFeature()
     destStartCol = 2       ' Column B (2) in Formula Sheet
     
     targetPrefix = "formula sheet"
-    appTitle = "ExcelFlowV3 - Build by Mohit"
+    appTitle = "ExcelFlowV3 - Built by Mohit"
     ' ----------------
     
     Set srcWb = ActiveWorkbook
