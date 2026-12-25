@@ -9,13 +9,10 @@ Sub MiniMaxFlowSingleSheet()
     Dim foundMin As Boolean, foundMax As Boolean
     Dim appTitle As String
     
-    appTitle = "MiniMaxFlowV1 - Built by Mohit"
-    
-    ' Target ONLY the currently open/active worksheet
+    appTitle = "MinMaxFlow - Built by Mohit"
     Set ws = ActiveSheet
     timeRow = 0
     
-    ' 1. Dynamically find the timestamp header row (where Column A is blank and Column B is a time/number)
     For r = 1 To 10
         If Trim(ws.Cells(r, 1).Value) = "" And IsNumeric(ws.Cells(r, 2).Value) And Not IsEmpty(ws.Cells(r, 2).Value) Then
             timeRow = r
@@ -33,20 +30,17 @@ Sub MiniMaxFlowSingleSheet()
     lastCol = ws.Cells(timeRow, ws.Columns.Count).End(xlToLeft).Column
     srcStartRow = timeRow + 1
     
-    ' 2. Find the last row of the top data block (stops at the first completely blank row)
     srcEndRow = srcStartRow
     Do While Application.WorksheetFunction.CountA(ws.Rows(srcEndRow)) > 0
         srcEndRow = srcEndRow + 1
     Loop
     srcEndRow = srcEndRow - 1
     
-    ' 3. Find the start of the Min/Max summary block below (skips blank separator rows)
     destStartRow = srcEndRow + 1
     Do While Application.WorksheetFunction.CountA(ws.Rows(destStartRow)) = 0 And destStartRow < ws.Rows.Count
         destStartRow = destStartRow + 1
     Loop
     
-    ' 4. Loop through each page row using relative offset (handles blank & duplicate page names safely)
     For offset = 0 To (srcEndRow - srcStartRow)
         r = srcStartRow + offset
         
@@ -57,7 +51,6 @@ Sub MiniMaxFlowSingleSheet()
         foundMin = False
         foundMax = False
         
-        ' Scan left-to-right across all timestamp columns to capture the EARLIEST match
         For col = 2 To lastCol
             cellVal = ws.Cells(r, col).Value
             
@@ -76,18 +69,15 @@ Sub MiniMaxFlowSingleSheet()
             End If
         Next col
         
-        ' Overwrite the summary table row at the exact matching offset
         If foundMin Then
-            ws.Cells(destStartRow + offset, 3).Value = minVal          ' Col C: Min Value
-            ws.Cells(destStartRow + offset, 4).Value = minTime         ' Col D: Min Time
+            ws.Cells(destStartRow + offset, 4).Value = minTime         ' Col D: Min Time only
             ws.Cells(destStartRow + offset, 4).NumberFormat = "hh:mm:ss"
         Else
             ws.Cells(destStartRow + offset, 4).ClearContents
         End If
         
         If foundMax Then
-            ws.Cells(destStartRow + offset, 5).Value = maxVal          ' Col E: Max Value
-            ws.Cells(destStartRow + offset, 6).Value = maxTime         ' Col F: Max Time
+            ws.Cells(destStartRow + offset, 6).Value = maxTime         ' Col F: Max Time only
             ws.Cells(destStartRow + offset, 6).NumberFormat = "hh:mm:ss"
         Else
             ws.Cells(destStartRow + offset, 6).ClearContents
