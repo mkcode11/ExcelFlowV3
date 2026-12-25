@@ -1,0 +1,107 @@
+Sub MiniMaxFlow.SingleSheetV2()
+    Dim ws As Worksheet
+    Dim timeRow As Long, srcStartRow As Long, srcEndRow As Long
+    Dim destStartRow As Long
+    Dim r As Long, offset As Long, col As Long, lastCol As Long
+    Dim minVal As Double, maxVal As Double
+    Dim minTime As Variant, maxTime As Variant
+    Dim cellVal As Variant
+    Dim foundMin As Boolean, foundMax As Boolean
+    Dim appTitle As String
+    Dim githubURL As String
+    Dim linkedinURL As String
+    Dim userChoice As VbMsgBoxResult
+    Dim shellObj As Object
+    
+    appTitle = "MinMaxFlow - Built by Mohit"
+    githubURL = "https://github.com/mkcode11"       ' <-- Replace with your GitHub link
+    linkedinURL = "https://www.linkedin.com/in/mohit-khandagale/"   ' <-- Replace with your LinkedIn link
+    Set ws = ActiveSheet
+    timeRow = 0
+    
+    For r = 1 To 10
+        If Trim(ws.Cells(r, 1).Value) = "" And IsNumeric(ws.Cells(r, 2).Value) And Not IsEmpty(ws.Cells(r, 2).Value) Then
+            timeRow = r
+            Exit For
+        End If
+    Next r
+    
+    If timeRow = 0 Then
+        MsgBox "Could not find the timestamp header row on '" & ws.Name & "'.", vbExclamation, appTitle
+        Exit Sub
+    End If
+    
+    Application.ScreenUpdating = False
+    
+    lastCol = ws.Cells(timeRow, ws.Columns.Count).End(xlToLeft).Column
+    srcStartRow = timeRow + 1
+    
+    srcEndRow = srcStartRow
+    Do While Application.WorksheetFunction.CountA(ws.Rows(srcEndRow)) > 0
+        srcEndRow = srcEndRow + 1
+    Loop
+    srcEndRow = srcEndRow - 1
+    
+    destStartRow = srcEndRow + 1
+    Do While Application.WorksheetFunction.CountA(ws.Rows(destStartRow)) = 0 And destStartRow < ws.Rows.Count
+        destStartRow = destStartRow + 1
+    Loop
+    
+    For offset = 0 To (srcEndRow - srcStartRow)
+        r = srcStartRow + offset
+        
+        minVal = 1E+99
+        maxVal = -1E+99
+        minTime = ""
+        maxTime = ""
+        foundMin = False
+        foundMax = False
+        
+        For col = 2 To lastCol
+            cellVal = ws.Cells(r, col).Value
+            
+            If IsNumeric(cellVal) And Not IsEmpty(cellVal) Then
+                If CDbl(cellVal) < minVal Then
+                    minVal = CDbl(cellVal)
+                    minTime = ws.Cells(timeRow, col).Value
+                    foundMin = True
+                End If
+                
+                If CDbl(cellVal) > maxVal Then
+                    maxVal = CDbl(cellVal)
+                    maxTime = ws.Cells(timeRow, col).Value
+                    foundMax = True
+                End If
+            End If
+        Next col
+        
+        If foundMin Then
+            ws.Cells(destStartRow + offset, 4).Value = minTime         ' Col D: Min Time only
+            ws.Cells(destStartRow + offset, 4).NumberFormat = "hh:mm:ss"
+        Else
+            ws.Cells(destStartRow + offset, 4).ClearContents
+        End If
+        
+        If foundMax Then
+            ws.Cells(destStartRow + offset, 6).Value = maxTime         ' Col F: Max Time only
+            ws.Cells(destStartRow + offset, 6).NumberFormat = "hh:mm:ss"
+        Else
+            ws.Cells(destStartRow + offset, 6).ClearContents
+        End If
+    Next offset
+    
+    Application.ScreenUpdating = True
+    
+    userChoice = MsgBox("Min and Max timestamps updated on '" & ws.Name & "'!" & vbCrLf & vbCrLf & _
+                        "Press Enter or click 'Yes' to visit Mohit's GitHub & LinkedIn.", _
+                        vbInformation + vbYesNo, appTitle)
+                        
+    If userChoice = vbYes Then
+        Set shellObj = CreateObject("WScript.Shell")
+        shellObj.Run githubURL, 1, False
+        shellObj.Run linkedinURL, 1, False
+        Set shellObj = Nothing
+    End If
+End Sub
+
+
